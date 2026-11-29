@@ -60,13 +60,57 @@ def validate(films):
     return errors
 
 
+KAZAKH_RE = re.compile(r"[әғқңөұүһі]", re.I)
+NEGATION_RE = re.compile(r"(^|\s)(не|без|кроме)(\s|$|,)", re.I)
+
+
+def validate_queries(queries, films):
+    if not isinstance(queries, list):
+        return ["корень queries.json должен быть списком"]
+    errors = []
+    known = {f.get("id") for f in films if isinstance(f, dict)}
+    texts = [q.get("query", "") for q in queries if isinstance(q, dict)]
+    expects = [q.get("expect") or {} for q in queries if isinstance(q, dict)]
+    counts = {
+        "запросов": (len(queries), 15),
+        "no_match": (sum(e.get("no_match") is True for e in expects), 3),
+        "must": (sum(bool(e.get("must")) for e in expects), 3),
+        "казахских": (sum(bool(KAZAKH_RE.search(t)) for t in texts), 3),
+        "с отрицанием": (sum(bool(NEGATION_RE.search(t)) for t in texts), 3),
+    }
+    for name, (got, need) in counts.items():
+        if got < need:
+            errors.append(f"{name} {got}, нужно ≥{need}")
+    for n, q in enumerate(queries):
+        if not isinstance(q, dict) or not isinstance(q.get("query"), str) or not q["query"].strip():
+            errors.append(f"запрос #{n}: нет текста query")
+            continue
+        e = q.get("expect") or {}
+        if extra := e.keys() - {"must", "forbid", "no_match"}:
+            errors.append(f"запрос #{n}: лишние ключи expect {sorted(extra)}")
+        if e.get("no_match") and (e.get("must") or e.get("forbid")):
+            errors.append(f"запрос #{n}: no_match вместе с must/forbid")
+        for key in ("must", "forbid"):
+            if unknown := [i for i in e.get(key, []) if i not in known]:
+                errors.append(f"запрос #{n}: в {key} нет в каталоге {unknown}")
+        if set(e.get("must", [])) & set(e.get("forbid", [])):
+            errors.append(f"запрос #{n}: один id и в must, и в forbid")
+    print("queries.json: " + ", ".join(f"{k} {v[0]}" for k, v in counts.items()))
+    return errors
+
+
 def main():
-    path = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent / "films.json")
+    root = Path(__file__).parent
+    path = Path(sys.argv[1] if len(sys.argv) > 1 else root / "films.json")
     films = json.loads(path.read_text(encoding="utf-8"))
     errors = validate(films)
+    print(f"{path.name}: {len(films)} фильмов")
+    queries_path = root / "queries.json"
+    if queries_path.exists():
+        errors += validate_queries(json.loads(queries_path.read_text(encoding="utf-8")), films)
     for e in errors:
         print("ОШИБКА:", e)
-    print(f"{path.name}: {len(films)} фильмов, ошибок {len(errors)}")
+    print(f"ошибок {len(errors)}")
     sys.exit(1 if errors else 0)
 
 

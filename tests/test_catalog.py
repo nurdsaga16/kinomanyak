@@ -1,5 +1,5 @@
 from fetch_films import map_genres
-from validate_catalog import validate
+from validate_catalog import validate, validate_queries
 
 
 def film(i, **kw):
@@ -25,3 +25,13 @@ def test_catches_duplicates_missing_fields_and_count():
     assert "повторяются id" in errors
     assert "year None" in errors
     assert "«Казахстан» 2" in errors
+
+
+def test_queries_counts_and_unknown_ids():
+    films = [film(1)]
+    queries = [{"query": "қазақша", "expect": {"must": ["f-999"]}},
+               {"query": "фильм без драк", "expect": {"no_match": True}},
+               {"query": "Небо"}]  # «Небо» не отрицание: «не» не отдельное слово
+    errors = " | ".join(validate_queries(queries, films))
+    assert "запросов 3" in errors and "казахских 1" in errors and "с отрицанием 1" in errors
+    assert "f-999" in errors
