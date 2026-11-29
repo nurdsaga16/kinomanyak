@@ -104,6 +104,11 @@ def test_more_than_three_trimmed(log_path, capsys):
     assert FILMS[4]["title"] not in capsys.readouterr().out
 
 
+def test_dedupe_keeps_order_before_trim(log_path):
+    picks = ["f-001", "f-002", "f-003", "f-004", "f-001"]
+    assert kino.pick(StubClient(answer(picks=picks)), MODEL, "любое", FILMS) == ("ok", ["f-001", "f-002", "f-003"])
+
+
 def test_no_match_gives_empty_ids(log_path):
     assert kino.pick(StubClient(answer(status="no_match")), MODEL, "мультфильм 2031 года", FILMS) == ("no_match", [])
     assert rows(log_path)[-1]["outcome"] == "no_match"

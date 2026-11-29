@@ -113,7 +113,10 @@ def pick(client, model, query, films):
         print("Модель вернула фильмы не из каталога" if rejected else "Модель не выбрала ни одного фильма")
         log(model, request, "invalid", started, completion, rejected)
         return "invalid", []
-    picks = list({p.film_id: p for p in reversed(choice.picks)}.values())[::-1][:MAX_PICKS]
+    first = {}
+    for p in choice.picks:
+        first.setdefault(p.film_id, p)  # первый повтор остаётся на своём месте
+    picks = list(first.values())[:MAX_PICKS]
     for p in picks:
         f = by_id[p.film_id]
         print(f"{f['title']} ({f['year']}), {f['minutes']} мин")
