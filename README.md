@@ -32,6 +32,8 @@ uv run memory.py              # опыт с памятью модели, в call
 uv run pytest -q              # тесты с заглушкой клиента, без сети
 ```
 
+Живой прогон на qwen3.5:4b не запускал: Ollama не удалось поднять локально. Обработка ответов проверена заглушками (kino_check, S09–S20).
+
 Служебные скрипты каталога: `uv run fetch_films.py` пересобирает `films.json` из Wikidata, `uv run validate_catalog.py` проверяет `films.json` и `queries.json`.
 
 ## 4. Данные
