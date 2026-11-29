@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import httpx2 as httpx  # транспорт openai 3.x, уже стоит как его зависимость
 import openai
+import pydantic
 import pytest
 from openai.types import CompletionUsage
 
@@ -55,6 +56,8 @@ class StubClient:
         self.calls.append(kwargs)
         if isinstance(self.result, BaseException):
             raise self.result
+        if callable(self.result):  # код, который выполняется внутри parse (например, валидация ответа)
+            return self.result()
         return self.result
 
 
@@ -106,8 +109,15 @@ def test_no_match_gives_empty_ids(log_path):
     assert rows(log_path)[-1]["outcome"] == "no_match"
 
 
+class RecipeLike(pydantic.BaseModel):
+    status: str
+    picks: list[str]
+
+
 @pytest.mark.parametrize("result, expected", [
     (answer(refusal="Не могу помочь"), "refusal"),
+    (openai.LengthFinishReasonError(completion=answer()), "length"),
+    (lambda: RecipeLike.model_validate({}), "invalid"),  # ValidationError бросается внутри parse
     (openai.APIConnectionError(request=REQUEST), "no_connection"),
     (openai.APIStatusError("down", response=httpx.Response(503, request=REQUEST), body=None), "error_503"),
 ])
